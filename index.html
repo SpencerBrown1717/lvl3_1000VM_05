@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Level 3 AI | 1,000 VM System</title>
+  <meta
+    name="description"
+    content="Problem flows into one thousand coordinated virtual machines, then returns as a solution."
+  />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --panel: rgba(255, 255, 255, 0.88);
+      --ink: #0f1012;
+      --soft: #5e6168;
+      --line: rgba(15, 16, 18, 0.14);
+      --line-strong: rgba(15, 16, 18, 0.24);
+      --glow: rgba(15, 16, 18, 0.08);
+      --shadow-lg: 0 24px 80px rgba(15, 16, 18, 0.08);
+      --shadow-md: 0 14px 40px rgba(15, 16, 18, 0.07);
+      --shadow-sm: 0 8px 20px rgba(15, 16, 18, 0.05);
+      --radius-xl: 32px;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --stage-max: 1420px;
+      --font-serif: Georgia, "Times New Roman", serif;
+      --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 50% 16%, rgba(0, 0, 0, 0.055), transparent 0 26%),
+        radial-gradient(circle at 50% 84%, rgba(0, 0, 0, 0.045), transparent 0 22%),
+        linear-gradient(180deg, #ffffff 0%, #fbfbfb 46%, #ffffff 100%);
+      overflow-x: hidden;
+    }
+
+    .page {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: clamp(20px, 4vw, 48px);
+    }
+
+    .shell {
+      width: min(100%, var(--stage-max));
+      background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.78));
+      border: 1px solid rgba(15, 16, 18, 0.07);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(18px);
+      overflow: clip;
+      position: relative;
+      isolation: isolate;
+    }
+
+    .shell::before,
+    .shell::after {
+      content: "";
+      position: absolute;
+      inset: auto;
+      width: 38vmax;
+      height: 38vmax;
+      pointer-events: none;
+      border-radius: 50%;
+      opacity: 0.28;
+      z-index: 0;
+      filter: blur(40px);
+    }
+
+    .shell::before {
+      top: -28vmax;
+      left: -18vmax;
+      background: radial-gradient(circle, rgba(0,0,0,0.06), transparent 62%);
+    }
+
+    .shell::after {
+      right: -18vmax;
+      bottom: -30vmax;
+      background: radial-gradient(circle, rgba(0,0,0,0.045), transparent 64%);
+    }
+
+    .hero {
+      position: relative;
+      z-index: 1;
+      padding: clamp(30px, 5vw, 54px) clamp(22px, 4vw, 44px) clamp(14px, 2vw, 18px);
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border: 1px solid rgba(15, 16, 18, 0.08);
+      border-radius: 999px;
+      color: var(--soft);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      font-size: 11px;
+      background: rgba(255,255,255,0.78);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .eyebrow::before,
+    .eyebrow::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ink);
+      opacity: 0.75;
+    }
+
+    h1 {
+      margin: 18px 0 12px;
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 600;
+      line-height: 0.92;
+      letter-spacing: -0.045em;
+      font-size: clamp(2.8rem, 8vw, 5.8rem);
+    }
+
+    .lead {
+      margin: 0 auto;
+      max-width: 760px;
+      color: var(--soft);
+      font-size: clamp(0.98rem, 1.5vw, 1.1rem);
+      line-height: 1.6;
+    }
+
+    .stage-wrap {
+      position: relative;
+      z-index: 1;
+      padding: clamp(4px, 1vw, 8px) clamp(10px, 2vw, 24px) clamp(12px, 2.4vw, 18px);
+    }
+
+    .stage-card {
+      position: relative;
+      border-radius: calc(var(--radius-xl) - 10px);
+      background: linear-gradient(180deg, rgba(255,255,255,0.92), rgba(250,250,250,0.85));
+      border: 1px solid rgba(15, 16, 18, 0.07);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), var(--shadow-md);
+      overflow: hidden;
+      padding: clamp(12px, 2vw, 18px);
+    }
+
+    .stage-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(0,0,0,0.015), transparent 20%, transparent 80%, rgba(0,0,0,0.02)),
+        radial-gradient(circle at 50% 8%, rgba(0,0,0,0.05), transparent 22%),
+        radial-gradient(circle at 50% 92%, rgba(0,0,0,0.04), transparent 22%);
+      z-index: 0;
+    }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9.8;
+      min-height: 620px;
+      z-index: 1;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      padding: 16px clamp(16px, 2vw, 24px) clamp(24px, 3vw, 30px);
+    }
+
+    .hud-card {
+      border: 1px solid rgba(15, 16, 18, 0.08);
+      border-radius: 18px;
+      background: rgba(255,255,255,0.76);
+      box-shadow: var(--shadow-sm);
+      padding: 14px 16px;
+      min-height: 88px;
+    }
+
+    .hud-card .kicker {
+      display: block;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--soft);
+      margin-bottom: 8px;
+    }
+
+    .hud-card strong {
+      display: block;
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .hud-card p {
+      margin: 0;
+      color: var(--soft);
+      line-height: 1.45;
+      font-size: 0.94rem;
+    }
+
+    .footer {
+      position: relative;
+      z-index: 1;
+      padding: 0 24px 28px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .footer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(15,16,18,0.08);
+      background: rgba(255,255,255,0.82);
+      box-shadow: var(--shadow-sm);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--soft);
+      font-size: 10px;
+      text-align: center;
+    }
+
+    .footer-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ink);
+      animation: pulse 2.4s ease-in-out infinite;
+      transform-origin: center;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.6); opacity: 1; }
+    }
+
+    @media (min-width: 1500px) {
+      .shell {
+        width: min(96vw, 1540px);
+      }
+
+      .stage {
+        min-height: 720px;
+      }
+    }
+
+    @media (max-width: 980px) {
+      .stage {
+        aspect-ratio: 8 / 10;
+        min-height: 760px;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .page {
+        padding: 14px;
+      }
+
+      .shell {
+        border-radius: 24px;
+      }
+
+      .hero {
+        padding-inline: 18px;
+      }
+
+      .stage-card {
+        padding: 8px;
+      }
+
+      .stage {
+        aspect-ratio: 1 / 1.75;
+        min-height: 840px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="shell" aria-labelledby="hero-title">
+      <div class="hero">
+        <h1 id="hero-title" class="sr-only">Problem to solution through one thousand virtual machines</h1>
+      </div>
+
+      <div class="stage-wrap">
+        <div class="stage-card">
+          <div class="stage" aria-hidden="true">
+            <svg id="system-svg" viewBox="0 0 1400 980" role="img" aria-labelledby="svgTitle svgDesc" preserveAspectRatio="xMidYMid meet">
+              <title id="svgTitle">Problem to solution through one thousand virtual machines</title>
+              <desc id="svgDesc">A problem enters from the top, one thousand virtual machines coordinate in a dense mesh, and one solution emerges at the bottom.</desc>
+
+              <defs>
+                <linearGradient id="inkFade" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stop-color="rgba(15,16,18,0.12)" />
+                  <stop offset="50%" stop-color="rgba(15,16,18,0.22)" />
+                  <stop offset="100%" stop-color="rgba(15,16,18,0.12)" />
+                </linearGradient>
+
+                <filter id="softShadow" x="-50%" y="-50%" width="200%" height="200%">
+                  <feDropShadow dx="0" dy="22" stdDeviation="18" flood-color="rgba(15,16,18,0.08)" />
+                </filter>
+
+                <filter id="microShadow" x="-50%" y="-50%" width="200%" height="200%">
+                  <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="rgba(15,16,18,0.08)" />
+                </filter>
+
+                <radialGradient id="nodeGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="rgba(0,0,0,0.12)" />
+                  <stop offset="70%" stop-color="rgba(0,0,0,0.035)" />
+                  <stop offset="100%" stop-color="rgba(0,0,0,0)" />
+                </radialGradient>
+              </defs>
+
+              <g id="ambient-grid" opacity="0.28">
+                <path d="M90 120 H1310" stroke="rgba(15,16,18,0.045)" />
+                <path d="M90 860 H1310" stroke="rgba(15,16,18,0.045)" />
+                <path d="M180 110 V870" stroke="rgba(15,16,18,0.03)" />
+                <path d="M1220 110 V870" stroke="rgba(15,16,18,0.03)" />
+                <path d="M280 310 H1120" stroke="rgba(15,16,18,0.03)" />
+                <path d="M280 670 H1120" stroke="rgba(15,16,18,0.03)" />
+              </g>
+
+              <g id="problem-node">
+                <circle cx="700" cy="120" r="88" fill="url(#nodeGlow)" />
+                <circle cx="700" cy="120" r="54" fill="#ffffff" stroke="rgba(15,16,18,0.15)" stroke-width="2" filter="url(#microShadow)" />
+                <circle cx="700" cy="120" r="18" fill="#0f1012" />
+                <text x="700" y="38" text-anchor="middle" style="font-family: var(--font-serif); font-style: italic; font-size: 40px; fill: #0f1012;">Problem</text>
+              </g>
+
+              <g id="solution-node">
+                <circle cx="700" cy="860" r="92" fill="url(#nodeGlow)" />
+                <circle cx="700" cy="860" r="56" fill="#ffffff" stroke="rgba(15,16,18,0.16)" stroke-width="2" filter="url(#microShadow)" />
+                <circle cx="700" cy="860" r="18" fill="#0f1012" />
+                <text x="700" y="932" text-anchor="middle" style="font-family: var(--font-serif); font-style: italic; font-size: 40px; fill: #0f1012;">Solution</text>
+              </g>
+
+              <g id="paths"></g>
+              <g id="mesh-links"></g>
+              <g id="vm-nodes"></g>
+              <g id="cluster-label"></g>
+              <g id="particles"></g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const pathLayer = document.getElementById('paths');
+      const meshLayer = document.getElementById('mesh-links');
+      const vmLayer = document.getElementById('vm-nodes');
+      const clusterLabelLayer = document.getElementById('cluster-label');
+      const particleLayer = document.getElementById('particles');
+
+      const machineCount = 1000;
+      const cols = 40;
+      const rows = 25;
+      const topNode = { x: 700, y: 120 };
+      const bottomNode = { x: 700, y: 860 };
+      const cluster = {
+        x: 220,
+        y: 220,
+        width: 960,
+        height: 500
+      };
+      const cellX = cluster.width / (cols - 1);
+      const cellY = cluster.height / (rows - 1);
+      const centers = [];
+
+      function el(tag, attrs = {}) {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+        return node;
+      }
+
+      function addText(group, x, y, text, styles) {
+        const t = el('text', { x, y, 'text-anchor': 'middle', style: styles });
+        t.textContent = text;
+        group.appendChild(t);
+      }
+
+      function makeCurve(a, b, bendY, spread = 0) {
+        return `M ${a.x} ${a.y} C ${a.x + spread} ${bendY}, ${b.x - spread} ${bendY}, ${b.x} ${b.y}`;
+      }
+
+      const clusterPlate = el('rect', {
+        x: cluster.x - 52,
+        y: cluster.y - 40,
+        width: cluster.width + 104,
+        height: cluster.height + 80,
+        rx: 42,
+        fill: 'rgba(255,255,255,0.74)',
+        stroke: 'rgba(15,16,18,0.08)',
+        'stroke-width': '1.4'
+      });
+      vmLayer.appendChild(clusterPlate);
+
+      const clusterGlow = el('rect', {
+        x: cluster.x - 12,
+        y: cluster.y - 12,
+        width: cluster.width + 24,
+        height: cluster.height + 24,
+        rx: 34,
+        fill: 'rgba(15,16,18,0.028)'
+      });
+      vmLayer.appendChild(clusterGlow);
+
+      const laneIn = el('path', {
+        d: 'M 700 176 C 700 212, 700 224, 700 244',
+        fill: 'none',
+        stroke: 'rgba(15,16,18,0.18)',
+        'stroke-width': '2.2',
+        'stroke-linecap': 'round'
+      });
+      const laneOut = el('path', {
+        d: 'M 700 696 C 700 728, 700 756, 700 804',
+        fill: 'none',
+        stroke: 'rgba(15,16,18,0.18)',
+        'stroke-width': '2.2',
+        'stroke-linecap': 'round'
+      });
+      pathLayer.appendChild(laneIn);
+      pathLayer.appendChild(laneOut);
+
+      const radialAnchors = [];
+      const anchorCount = 18;
+      for (let i = 0; i < anchorCount; i += 1) {
+        const angle = (-Math.PI * 0.92) + (i / (anchorCount - 1)) * (Math.PI * 0.84);
+        radialAnchors.push({
+          x: 700 + Math.cos(angle) * 460,
+          y: 300 + Math.sin(angle) * 120
+        });
+      }
+
+      radialAnchors.forEach((anchor, i) => {
+        const fanIn = el('path', {
+          id: `fan-in-${i}`,
+          d: makeCurve({ x: 700, y: 244 }, anchor, 236, (anchor.x - 700) * 0.18),
+          fill: 'none',
+          stroke: 'rgba(15,16,18,0.075)',
+          'stroke-width': '1',
+          'stroke-dasharray': '3 10',
+          'stroke-linecap': 'round'
+        });
+        const fanOut = el('path', {
+          id: `fan-out-${i}`,
+          d: makeCurve(anchor, { x: 700, y: 696 }, 720, (700 - anchor.x) * 0.16),
+          fill: 'none',
+          stroke: 'rgba(15,16,18,0.075)',
+          'stroke-width': '1',
+          'stroke-dasharray': '3 10',
+          'stroke-linecap': 'round'
+        });
+        pathLayer.appendChild(fanIn);
+        pathLayer.appendChild(fanOut);
+      });
+
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const offset = row % 2 === 0 ? 0 : cellX * 0.48;
+          const x = cluster.x + col * cellX + offset - cellX * 0.24;
+          const y = cluster.y + row * cellY;
+          if (x < cluster.x || x > cluster.x + cluster.width) continue;
+          const dx = (x - 700) / (cluster.width * 0.5);
+          const dy = (y - 470) / (cluster.height * 0.5);
+          const emphasis = Math.abs(dx) < 0.22 && Math.abs(dy) < 0.24;
+          centers.push({ x, y, row, col, emphasis });
+        }
+      }
+
+      centers.forEach((node, i) => {
+        const size = node.emphasis ? 5.2 : 3.1;
+        const vm = el('rect', {
+          x: node.x - size / 2,
+          y: node.y - size / 2,
+          width: size,
+          height: size,
+          rx: size / 2,
+          fill: node.emphasis ? '#0f1012' : 'rgba(15,16,18,0.68)'
+        });
+        vmLayer.appendChild(vm);
+
+        if (i % 12 === 0) {
+          const spark = el('circle', {
+            r: node.emphasis ? '1.8' : '1.2',
+            fill: '#0f1012',
+            opacity: node.emphasis ? '0.7' : '0.24'
+          });
+          const drift = el('animateMotion', {
+            dur: `${1.8 + (i % 7) * 0.16}s`,
+            begin: `${(i % 20) * 0.04}s`,
+            repeatCount: 'indefinite',
+            path: `M ${node.x - 4} ${node.y} C ${node.x - 1} ${node.y - 2}, ${node.x + 1} ${node.y + 2}, ${node.x + 4} ${node.y}`
+          });
+          spark.appendChild(drift);
+          particleLayer.appendChild(spark);
+        }
+      });
+
+      centers.forEach((node, i) => {
+        const right = centers[i + 1];
+        const down = centers[i + cols];
+        if (right && node.row === right.row && i % 3 === 0) {
+          const link = el('path', {
+            d: `M ${node.x} ${node.y} L ${right.x} ${right.y}`,
+            fill: 'none',
+            stroke: 'rgba(15,16,18,0.06)',
+            'stroke-width': '0.65',
+            'stroke-linecap': 'round'
+          });
+          meshLayer.appendChild(link);
+        }
+        if (down && i % 4 === 0) {
+          const link = el('path', {
+            d: `M ${node.x} ${node.y} L ${down.x} ${down.y}`,
+            fill: 'none',
+            stroke: 'rgba(15,16,18,0.05)',
+            'stroke-width': '0.6',
+            'stroke-linecap': 'round'
+          });
+          meshLayer.appendChild(link);
+        }
+      });
+
+      const trunkParticleIn = el('circle', {
+        r: '4.2',
+        fill: '#0f1012',
+        opacity: '0.95'
+      });
+      const trunkMotionIn = el('animateMotion', {
+        dur: '2.4s',
+        repeatCount: 'indefinite',
+        path: 'M 700 176 C 700 212, 700 224, 700 244'
+      });
+      trunkParticleIn.appendChild(trunkMotionIn);
+      particleLayer.appendChild(trunkParticleIn);
+
+      const trunkParticleOut = el('circle', {
+        r: '4.2',
+        fill: '#0f1012',
+        opacity: '0.95'
+      });
+      const trunkMotionOut = el('animateMotion', {
+        dur: '2.6s',
+        begin: '0.6s',
+        repeatCount: 'indefinite',
+        path: 'M 700 696 C 700 728, 700 756, 700 804'
+      });
+      trunkParticleOut.appendChild(trunkMotionOut);
+      particleLayer.appendChild(trunkParticleOut);
+
+      radialAnchors.forEach((anchor, i) => {
+        const fanInParticle = el('circle', {
+          r: '2',
+          fill: '#0f1012',
+          opacity: '0.32'
+        });
+        const fanInMotion = el('animateMotion', {
+          dur: `${2.8 + (i % 5) * 0.18}s`,
+          begin: `${i * 0.08}s`,
+          repeatCount: 'indefinite'
+        });
+        fanInMotion.appendChild(el('mpath', { href: `#fan-in-${i}` }));
+        fanInParticle.appendChild(fanInMotion);
+        particleLayer.appendChild(fanInParticle);
+
+        const fanOutParticle = el('circle', {
+          r: '2',
+          fill: '#0f1012',
+          opacity: '0.32'
+        });
+        const fanOutMotion = el('animateMotion', {
+          dur: `${3 + (i % 5) * 0.2}s`,
+          begin: `${0.9 + i * 0.08}s`,
+          repeatCount: 'indefinite'
+        });
+        fanOutMotion.appendChild(el('mpath', { href: `#fan-out-${i}` }));
+        fanOutParticle.appendChild(fanOutMotion);
+        particleLayer.appendChild(fanOutParticle);
+      });
+
+      addText(clusterLabelLayer, 700, 752, '1,000', 'font-family: var(--font-serif); font-style: italic; font-size: 60px; fill: #0f1012;');
+    })();
+  </script>
+</body>
+</html>
